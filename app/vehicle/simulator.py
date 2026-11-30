@@ -98,6 +98,8 @@ class SimulatedVehicle(VehicleInterface):
             emergency_stopped=self.emergency_stopped,
             communication_timed_out=self.communication_timed_out,
             heading=self.heading,
+            x=self.x,
+            y=self.y,
         )
 
     def update(self) -> None:
