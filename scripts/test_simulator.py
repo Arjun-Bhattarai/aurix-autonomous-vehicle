@@ -531,3 +531,13 @@ def test_position_updates_while_vehicle_is_turning():
     assert vehicle.x > initial_x
     assert vehicle.y < initial_y
     assert vehicle.heading < 0.0
+
+def test_simulated_vehicle_get_state_coordinates():
+    vehicle = SimulatedVehicle()
+    vehicle.x = 4.5
+    vehicle.y = -2.0
+
+    telemetry = vehicle.get_state()
+
+    assert telemetry.x == pytest.approx(4.5)
+    assert telemetry.y == pytest.approx(-2.0)
