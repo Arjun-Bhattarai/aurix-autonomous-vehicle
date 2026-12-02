@@ -42,7 +42,7 @@ class Controller:
         self, current_heading: int | float, target_heading: int | float
     ) -> float:
         heading_error = self.compute_heading_error(current_heading, target_heading)
-        raw_steering = self.kp * heading_error
+        raw_steering = -(self.kp * heading_error)
         return max(-1.0, min(1.0, raw_steering))
 
     @staticmethod
