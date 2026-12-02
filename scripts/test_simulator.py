@@ -2,6 +2,7 @@ import math
 import time
 import pytest
 from pytest import raises
+from app.control.controller import Controller
 from app.vehicle.simulator import SimulatedVehicle
 
 
@@ -541,3 +542,49 @@ def test_simulated_vehicle_get_state_coordinates():
 
     assert telemetry.x == pytest.approx(4.5)
     assert telemetry.y == pytest.approx(-2.0)
+
+def test_controller_steers_simulated_vehicle_toward_target_heading():
+    vehicle = SimulatedVehicle()
+    controller = Controller(kp=0.5)
+
+    vehicle.speed = 2.0
+    vehicle.heading = 0.0
+    initial_heading = vehicle.heading
+    target_heading = 0.5
+    initial_heading_error = controller.compute_heading_error(vehicle.heading, target_heading)
+
+    for _ in range(10):
+        steering_command = controller.compute_steering(vehicle.heading, target_heading)
+        vehicle.set_steering(steering_command)
+        vehicle.set_throttle(1.0)
+        vehicle.last_update_time = time.monotonic() - 0.1
+        vehicle.update()
+
+    final_heading_error = controller.compute_heading_error(vehicle.heading, target_heading)
+
+    assert vehicle.heading > initial_heading
+    assert vehicle.heading < target_heading
+    assert abs(final_heading_error) < abs(initial_heading_error)
+
+def test_controller_steers_simulated_vehicle_toward_negative_target_heading():
+    vehicle = SimulatedVehicle()
+    controller = Controller(kp=0.5)
+
+    vehicle.speed = 2.0
+    vehicle.heading = 0.0
+    initial_heading = vehicle.heading
+    target_heading = -0.5
+    initial_heading_error = controller.compute_heading_error(vehicle.heading, target_heading)
+
+    for _ in range(10):
+        steering_command = controller.compute_steering(vehicle.heading, target_heading)
+        vehicle.set_steering(steering_command)
+        vehicle.set_throttle(1.0)
+        vehicle.last_update_time = time.monotonic() - 0.1
+        vehicle.update()
+
+    final_heading_error = controller.compute_heading_error(vehicle.heading, target_heading)
+
+    assert vehicle.heading < initial_heading
+    assert vehicle.heading > target_heading
+    assert abs(final_heading_error) < abs(initial_heading_error)    
