@@ -45,19 +45,34 @@ def test_compute_heading_error_rejects_non_finite_values(bad_number):
 def test_compute_steering_limits():
     controller = Controller(kp=2.0)
 
-    # Positive saturation: error is +pi/2 -> raw steering is +pi -> clamped to 1.0
-    assert controller.compute_steering(0.0, math.pi / 2) == pytest.approx(1.0)
+    # Positive error (+pi/2) with inverted sign -> -1.0
+    assert controller.compute_steering(0.0, math.pi / 2) == pytest.approx(-1.0)
 
-    # Negative saturation: error is -pi -> raw steering is -2*pi -> clamped to -1.0
-    assert controller.compute_steering(math.pi, 0.0) == pytest.approx(-1.0)
+    # Negative error (-pi) with inverted sign -> +1.0
+    assert controller.compute_steering(math.pi, 0.0) == pytest.approx(1.0)
 
     # Unclamped interior values
-    assert controller.compute_steering(0.0, 0.1) == pytest.approx(0.2)
-    assert controller.compute_steering(0.1, 0.0) == pytest.approx(-0.2)
+    assert controller.compute_steering(0.0, 0.1) == pytest.approx(-0.2)
+    assert controller.compute_steering(0.1, 0.0) == pytest.approx(0.2)
 
 
 def test_compute_steering_raw_1_5_clamped_to_1_0():
     controller = Controller(kp=0.5)
 
-    # 0.5 * 3.0 = 1.5 raw steering -> clamped to 1.0
-    assert controller.compute_steering(0.0, 3.0) == pytest.approx(1.0)
+    # Error +3.0 * kp 0.5 = 1.5 magnitude -> clamped to -1.0 under inverted sign
+    assert controller.compute_steering(0.0, 3.0) == pytest.approx(-1.0)
+
+@pytest.mark.parametrize(
+    "current_heading, target_heading, expected_steering",
+    [
+        (0.0, 0.4, -0.2),#negative steering 
+        (0.0, -0.4, 0.2),#positive steering 
+    ],
+)
+def test_compute_steering_sign_convention(
+    current_heading: float, target_heading: float, expected_steering: float
+):
+    controller = Controller(kp=0.5)
+    steering = controller.compute_steering(current_heading, target_heading)
+    assert steering == pytest.approx(expected_steering)
+
