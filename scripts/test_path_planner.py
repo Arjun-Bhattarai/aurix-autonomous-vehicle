@@ -71,3 +71,15 @@ def test_calculate_direction_zero_length_segment():
 
     assert planner.calculate_direction(0) is None
     assert planner.calculate_path_length() == 0.0
+
+
+def test_calculate_direction_to_waypoint():
+    planner = PathPlanner([Waypoint(0, 0), Waypoint(3, 4)])
+
+    assert planner.calculate_direction_to_waypoint((0, 0), 1) == pytest.approx(math.atan2(4, 3))
+    assert planner.calculate_direction_to_waypoint((1, 1), 1) == pytest.approx(math.atan2(3, 2))
+
+def test_calculate_direction_to_waypoint_at_target_returns_none():
+    planner = PathPlanner([Waypoint(0, 0), Waypoint(3, 4)])
+
+    assert planner.calculate_direction_to_waypoint((3, 4), 1) is None    
