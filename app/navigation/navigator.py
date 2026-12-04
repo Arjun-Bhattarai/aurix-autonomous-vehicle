@@ -51,5 +51,6 @@ class Navigator:
 
 
     def advance_waypoint(self) -> None:
-        if self.current_waypoint_index < len(self.path_planner.waypoints):
-            self.current_waypoint_index += 1
+        if self.current_waypoint_index >= len(self.path_planner.waypoints):
+            raise IndexError("Cannot advance waypoint: route is already complete.")
+        self.current_waypoint_index += 1
