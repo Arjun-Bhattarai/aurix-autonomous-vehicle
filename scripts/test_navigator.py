@@ -4,6 +4,7 @@ from app.control.controller import Controller
 from app.navigation.navigator import Navigator
 from app.navigation.path_planner import PathPlanner
 from app.navigation.waypoint import Waypoint
+from app.schemas.telemetry import VehicleTelemetry
 from app.vehicle.simulator import SimulatedVehicle
 
 
@@ -84,5 +85,134 @@ def test_advance_waypoint_raises_error_when_route_is_complete():
     navigator.advance_waypoint()
 
     with pytest.raises(IndexError):
-        navigator.advance_waypoint()   
-     
+        navigator.advance_waypoint() 
+
+def test_is_route_complete_before_and_after_final_waypoint():
+    waypoints = [Waypoint(x=0.0, y=0.0)]
+    navigator = Navigator(PathPlanner(waypoints), Controller(), SimulatedVehicle())
+
+    assert not navigator.is_route_complete()
+
+    navigator.advance_waypoint()
+
+    assert navigator.is_route_complete()          
+
+
+def test_is_route_complete_returns_false_when_waypoints_remain():
+    waypoints = [
+        Waypoint(x=0.0, y=0.0),
+        Waypoint(x=1.0, y=0.0),
+    ]
+    navigator = Navigator(PathPlanner(waypoints), Controller(), SimulatedVehicle())
+
+    assert not navigator.is_route_complete()
+
+    navigator.advance_waypoint()
+
+    assert not navigator.is_route_complete()
+
+def test_update_advances_to_next_waypoint_when_within_tolerance():
+    waypoints = [
+        Waypoint(x=0.0, y=0.0),
+        Waypoint(x=1.0, y=1.0),
+    ]
+    vehicle = SimulatedVehicle()
+    vehicle.x = 0.1
+    vehicle.y = 0.1
+
+    navigator = Navigator(
+        PathPlanner(waypoints),
+        Controller(),
+        vehicle,
+        waypoint_tolerance=0.5,
+    )
+
+    navigator.update()
+
+    assert navigator.current_waypoint_index == 1
+
+def test_update_does_not_advance_when_outside_tolerance():
+    waypoints = [
+        Waypoint(x=0.0, y=0.0),
+        Waypoint(x=1.0, y=1.0),
+    ]
+    vehicle = SimulatedVehicle()
+    vehicle.x = 2.0
+    vehicle.y = 2.0
+
+    navigator = Navigator(
+        PathPlanner(waypoints),
+        Controller(),
+        vehicle,
+        waypoint_tolerance=0.5,
+    )
+
+    navigator.update()
+
+    assert navigator.current_waypoint_index == 0    
+
+def test_update_stops_vehicle_when_final_waypoint_reached():
+    waypoints = [
+        Waypoint(x=0.0, y=0.0),
+    ]
+    vehicle = SimulatedVehicle()
+    vehicle.x = 0.1
+    vehicle.y = 0.1
+    vehicle.throttle = 1.0
+
+    navigator = Navigator(
+        PathPlanner(waypoints),
+        Controller(),
+        vehicle,
+        waypoint_tolerance=0.5,
+    )
+
+    navigator.update()
+
+    assert navigator.current_waypoint_index == 1
+    assert vehicle.throttle == 0.0
+    assert vehicle.brake is True
+
+def test_update_sets_steering_toward_target_waypoint():
+    waypoints = [
+        Waypoint(x=0.0, y=0.0),
+        Waypoint(x=1.0, y=1.0),
+    ]
+    vehicle = SimulatedVehicle()
+    vehicle.x = 0.0
+    vehicle.y = 0.0
+    vehicle.heading = 0.0
+
+    navigator = Navigator(
+        PathPlanner(waypoints),
+        Controller(),
+        vehicle,
+        waypoint_tolerance=0.5,
+    )
+
+    navigator.update()
+
+    assert navigator.current_waypoint_index == 1
+    assert vehicle.steering < 0.0  
+
+def test_update_sets_positive_steering_toward_right_waypoint():
+    waypoints = [
+        Waypoint(x=0.0, y=0.0),
+        Waypoint(x=1.0, y=-1.0),
+    ]
+    vehicle = SimulatedVehicle()
+    vehicle.x = 0.0
+    vehicle.y = 0.0
+    vehicle.heading = 0.0
+
+    navigator = Navigator(
+        PathPlanner(waypoints),
+        Controller(),
+        vehicle,
+        waypoint_tolerance=0.5,
+    )
+
+    navigator.update()
+
+    assert navigator.current_waypoint_index == 1
+    assert vehicle.steering > 0.0
