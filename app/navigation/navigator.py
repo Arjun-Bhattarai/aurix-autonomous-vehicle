@@ -68,12 +68,19 @@ class Navigator:
         return distance <= self.waypoint_tolerance
 
     def update(self) -> None:
-        if self.is_route_complete():
+        state = self.vehicle.get_state()
+
+        if getattr(state, "emergency_stopped", False) or getattr(
+            state, "communication_timed_out", False
+        ):
             self.vehicle.set_throttle(0.0)
             self.vehicle.set_brake(True)
             return
 
-        state = self.vehicle.get_state()
+        if self.is_route_complete():
+            self.vehicle.set_throttle(0.0)
+            self.vehicle.set_brake(True)
+            return
 
         while not self.is_route_complete() and self.has_reached_waypoint(state):
             self.advance_waypoint()
@@ -95,6 +102,7 @@ class Navigator:
             current_heading=state.heading, target_heading=target_heading
         )
 
+        self.vehicle.set_brake(False)
         self.vehicle.set_steering(steering_command)
         self.vehicle.set_throttle(self.target_speed)
-        self.vehicle.set_brake(False)
+        
