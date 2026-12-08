@@ -216,3 +216,77 @@ def test_update_sets_positive_steering_toward_right_waypoint():
 
     assert navigator.current_waypoint_index == 1
     assert vehicle.steering > 0.0
+
+def test_update_does_not_apply_throttle_during_emergency_stop():
+    waypoints = [
+        Waypoint(x=0.0, y=0.0),
+        Waypoint(x=1.0, y=1.0),
+    ]
+    vehicle = SimulatedVehicle()
+    vehicle.x = 0.0
+    vehicle.y = 0.0
+    vehicle.heading = 0.0
+    vehicle.emergency_stop()
+
+    navigator = Navigator(
+        PathPlanner(waypoints),
+        Controller(),
+        vehicle,
+        waypoint_tolerance=0.5,
+    )
+
+    navigator.update()
+
+    assert vehicle.throttle == 0.0
+    assert vehicle.brake is True
+    assert vehicle.emergency_stopped is True
+
+def test_update_respects_emergency_stop():
+    waypoints = [
+        Waypoint(x=2.0, y=2.0),
+        Waypoint(x=1.0, y=1.0),
+    ]
+    vehicle = SimulatedVehicle()
+    vehicle.x = 0.0
+    vehicle.y = 0.0
+    vehicle.heading = 0.0
+    vehicle.emergency_stop()
+
+    navigator = Navigator(
+        PathPlanner(waypoints),
+        Controller(),
+        vehicle,
+        waypoint_tolerance=0.5,
+    )
+
+    navigator.update()
+
+    assert vehicle.throttle == 0.0
+    assert vehicle.brake is True
+    assert vehicle.emergency_stopped is True
+
+def test_update_respects_communication_timeout():
+    waypoints = [
+        Waypoint(x=2.0, y=2.0),
+        Waypoint(x=1.0, y=1.0),
+    ]
+    vehicle = SimulatedVehicle()
+    vehicle.x = 0.0
+    vehicle.y = 0.0
+    vehicle.heading = 0.0
+    vehicle.last_command_time -= vehicle.command_timeout + 1.0
+    vehicle.update()
+
+    navigator = Navigator(
+        PathPlanner(waypoints),
+        Controller(),
+        vehicle,
+        waypoint_tolerance=0.5,
+    )
+
+    navigator.update()
+
+    state = vehicle.get_state()
+    assert vehicle.throttle == 0.0
+    assert vehicle.brake is True
+    assert state.communication_timed_out is True   
