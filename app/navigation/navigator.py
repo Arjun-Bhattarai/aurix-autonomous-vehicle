@@ -3,6 +3,7 @@ import math
 from app.control.controller import Controller
 from app.navigation.path_planner import PathPlanner
 from app.vehicle.interface import VehicleInterface
+from app.schemas.telemetry import VehicleTelemetry
 
 
 class Navigator:
@@ -39,18 +40,61 @@ class Navigator:
         self.vehicle = vehicle
         self.waypoint_tolerance: float = tolerance
         self.current_waypoint_index: int = 0
-
-    def has_reached_waypoint(self) -> bool:
-        if self.current_waypoint_index >= len(self.path_planner.waypoints):
-            return True
-
-        state = self.vehicle.get_state()
-        target = self.path_planner.waypoints[self.current_waypoint_index]
-        distance = math.hypot(target.x - state.x, target.y - state.y)
-        return distance <= self.waypoint_tolerance
-
+        self.target_speed: float = 2.0  # m/s, can be adjusted as needed
 
     def advance_waypoint(self) -> None:
         if self.current_waypoint_index >= len(self.path_planner.waypoints):
             raise IndexError("Cannot advance waypoint: route is already complete.")
         self.current_waypoint_index += 1
+
+    def is_route_complete(self) -> bool:
+        return self.current_waypoint_index >= len(self.path_planner.waypoints)    
+
+    def has_reached_waypoint(self, state: VehicleTelemetry | None = None) -> bool:
+        if self.is_route_complete():
+            return True
+
+        if state is None:
+            current_state = self.vehicle.get_state()
+        else:
+            if not isinstance(state, VehicleTelemetry):
+                raise TypeError(
+                    f"state must be VehicleTelemetry or None, got {type(state).__name__}"
+                )
+            current_state = state
+
+        target = self.path_planner.waypoints[self.current_waypoint_index]
+        distance = math.hypot(target.x - current_state.x, target.y - current_state.y)
+        return distance <= self.waypoint_tolerance
+
+    def update(self) -> None:
+        if self.is_route_complete():
+            self.vehicle.set_throttle(0.0)
+            self.vehicle.set_brake(True)
+            return
+
+        state = self.vehicle.get_state()
+
+        while not self.is_route_complete() and self.has_reached_waypoint(state):
+            self.advance_waypoint()
+
+        if self.is_route_complete():
+            self.vehicle.set_throttle(0.0)
+            self.vehicle.set_brake(True)
+            return
+
+        target_heading = self.path_planner.calculate_direction_to_waypoint(
+            (state.x, state.y), self.current_waypoint_index
+        )
+        if target_heading is None:
+            self.vehicle.set_throttle(0.0)
+            self.vehicle.set_brake(True)
+            return
+
+        steering_command = self.controller.compute_steering(
+            current_heading=state.heading, target_heading=target_heading
+        )
+
+        self.vehicle.set_steering(steering_command)
+        self.vehicle.set_throttle(self.target_speed)
+        self.vehicle.set_brake(False)
