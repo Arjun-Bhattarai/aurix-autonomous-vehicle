@@ -2,8 +2,17 @@ import math
 
 from app.control.controller import Controller
 from app.navigation.path_planner import PathPlanner
-from app.vehicle.interface import VehicleInterface
 from app.schemas.telemetry import VehicleTelemetry
+from app.vehicle.interface import VehicleInterface
+
+
+def _validate_positive_finite_float(value: object, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise TypeError(f"{name} must be a number, got {type(value).__name__}")
+    numeric = float(value)
+    if not math.isfinite(numeric) or numeric <= 0.0:
+        raise ValueError(f"{name} must be a positive finite number.")
+    return numeric
 
 
 class Navigator:
@@ -13,6 +22,7 @@ class Navigator:
         controller: Controller,
         vehicle: VehicleInterface,
         waypoint_tolerance: float = 0.3,
+        target_speed: float = 2.0,
     ) -> None:
         if path_planner is None or not isinstance(path_planner, PathPlanner):
             raise TypeError("path_planner must be a PathPlanner instance.")
@@ -23,32 +33,24 @@ class Navigator:
         if not path_planner.waypoints:
             raise ValueError("path_planner must contain at least one waypoint.")
 
-        if isinstance(waypoint_tolerance, bool) or not isinstance(
-            waypoint_tolerance, (int, float)
-        ):
-            raise TypeError(
-                f"waypoint_tolerance must be a number, got {type(waypoint_tolerance).__name__}"
-            )
-        tolerance = float(waypoint_tolerance)
-        if not math.isfinite(tolerance) or tolerance <= 0.0:
-            raise ValueError(
-                "waypoint_tolerance must be a positive finite number."
-            )
-
         self.path_planner = path_planner
         self.controller = controller
         self.vehicle = vehicle
-        self.waypoint_tolerance: float = tolerance
+        self.waypoint_tolerance: float = _validate_positive_finite_float(
+            waypoint_tolerance, "waypoint_tolerance"
+        )
+        self.target_speed: float = _validate_positive_finite_float(
+            target_speed, "target_speed"
+        )
         self.current_waypoint_index: int = 0
-        self.target_speed: float = 2.0  # m/s, can be adjusted as needed
-
-    def advance_waypoint(self) -> None:
-        if self.current_waypoint_index >= len(self.path_planner.waypoints):
-            raise IndexError("Cannot advance waypoint: route is already complete.")
-        self.current_waypoint_index += 1
 
     def is_route_complete(self) -> bool:
-        return self.current_waypoint_index >= len(self.path_planner.waypoints)    
+        return self.current_waypoint_index >= len(self.path_planner.waypoints)
+
+    def advance_waypoint(self) -> None:
+        if self.is_route_complete():
+            raise IndexError("Cannot advance waypoint: route is already complete.")
+        self.current_waypoint_index += 1
 
     def has_reached_waypoint(self, state: VehicleTelemetry | None = None) -> bool:
         if self.is_route_complete():
@@ -70,8 +72,10 @@ class Navigator:
     def update(self) -> None:
         state = self.vehicle.get_state()
 
-        if getattr(state, "emergency_stopped", False) or getattr(
-            state, "communication_timed_out", False
+        if (
+            state.emergency_stopped
+            or state.communication_timed_out
+            or not state.is_connected
         ):
             self.vehicle.set_throttle(0.0)
             self.vehicle.set_brake(True)
