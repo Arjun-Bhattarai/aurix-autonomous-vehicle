@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 from app.control.controller import Controller
@@ -290,3 +292,111 @@ def test_update_respects_communication_timeout():
     assert vehicle.throttle == 0.0
     assert vehicle.brake is True
     assert state.communication_timed_out is True   
+
+def test_navigator_accepts_custom_target_speed():
+    waypoints = [
+        Waypoint(x=0.0, y=0.0),
+        Waypoint(x=1.0, y=1.0),
+    ]
+    vehicle = SimulatedVehicle()
+    vehicle.x = 0.0
+    vehicle.y = 0.0
+    vehicle.heading = 0.0
+
+    custom_speed = 5.0
+    navigator = Navigator(
+        PathPlanner(waypoints),
+        Controller(),
+        vehicle,
+        waypoint_tolerance=0.5,
+        target_speed=custom_speed,
+    )
+
+    assert navigator.target_speed == custom_speed
+
+def test_navigator_rejects_invalid_target_speed():
+    waypoints = [
+        Waypoint(x=0.0, y=0.0),
+        Waypoint(x=1.0, y=1.0),
+    ]
+    vehicle = SimulatedVehicle()
+    vehicle.x = 0.0
+    vehicle.y = 0.0
+    vehicle.heading = 0.0
+
+    with pytest.raises(ValueError):
+        Navigator(
+            PathPlanner(waypoints),
+            Controller(),
+            vehicle,
+            waypoint_tolerance=0.5,
+            target_speed=-1.0,
+        )
+
+    with pytest.raises(ValueError):
+        Navigator(
+            PathPlanner(waypoints),
+            Controller(),
+            vehicle,
+            waypoint_tolerance=0.5,
+            target_speed=float("inf"),
+        )
+
+    with pytest.raises(ValueError):
+        Navigator(
+            PathPlanner(waypoints),
+            Controller(),
+            vehicle,
+            waypoint_tolerance=0.5,
+            target_speed=float("nan"),
+        )
+
+def test_update_applies_custom_target_speed():
+    waypoints = [
+        Waypoint(x=0.0, y=0.0),
+        Waypoint(x=1.0, y=1.0),
+    ]
+    vehicle = SimulatedVehicle()
+    vehicle.x = 0.0
+    vehicle.y = 0.0
+    vehicle.heading = 0.0
+
+    custom_speed = 0.75
+    navigator = Navigator(
+        PathPlanner(waypoints),
+        Controller(),
+        vehicle,
+        waypoint_tolerance=0.5,
+        target_speed=custom_speed,
+    )
+
+    navigator.update()
+
+    assert navigator.target_speed == pytest.approx(custom_speed)
+    assert vehicle.throttle > 0.0
+    assert vehicle.brake is False
+    assert vehicle.throttle == pytest.approx(custom_speed)
+
+def test_update_stops_vehicle_when_disconnected():
+    waypoints = [
+        Waypoint(x=0.0, y=0.0),
+        Waypoint(x=1.0, y=1.0),
+    ]
+    vehicle = SimulatedVehicle(command_timeout=2.0)
+    vehicle.x = 0.0
+    vehicle.y = 0.0
+    vehicle.heading = 0.0
+    vehicle.last_command_time = time.monotonic() - (vehicle.command_timeout + 1.0)
+
+    navigator = Navigator(
+        PathPlanner(waypoints),
+        Controller(),
+        vehicle,
+        waypoint_tolerance=0.5,
+    )
+
+    navigator.update()
+
+    assert vehicle.get_state().is_connected is False
+    assert vehicle.throttle == 0.0
+    assert vehicle.brake is True
