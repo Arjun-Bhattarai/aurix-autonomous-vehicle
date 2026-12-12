@@ -588,3 +588,14 @@ def test_controller_steers_simulated_vehicle_toward_negative_target_heading():
     assert vehicle.heading < initial_heading
     assert vehicle.heading > target_heading
     assert abs(final_heading_error) < abs(initial_heading_error)    
+
+def test_update_stops_vehicle_when_disconnected():
+    vehicle = SimulatedVehicle(command_timeout=0.1)
+    vehicle.speed = 2.0
+    vehicle.last_command_time = time.monotonic() - 0.2  # Simulate disconnection
+    vehicle.update()
+
+    state = vehicle.get_state()
+    assert state.speed == 0.0
+    assert state.brake is True
+    assert state.communication_timed_out is True    

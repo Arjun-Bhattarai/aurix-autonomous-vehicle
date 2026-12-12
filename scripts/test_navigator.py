@@ -400,3 +400,27 @@ def test_update_stops_vehicle_when_disconnected():
     assert vehicle.get_state().is_connected is False
     assert vehicle.throttle == 0.0
     assert vehicle.brake is True
+
+def test_update_stops_vehicle_when_disconnected():
+    waypoints = [
+        Waypoint(x=0.0, y=0.0),
+        Waypoint(x=1.0, y=1.0),
+    ]
+    vehicle = SimulatedVehicle(command_timeout=2.0)
+    vehicle.x = 0.0
+    vehicle.y = 0.0
+    vehicle.heading = 0.0
+    vehicle.last_command_time = time.monotonic() - (vehicle.command_timeout + 1.0)
+
+    navigator = Navigator(
+        PathPlanner(waypoints),
+        Controller(),
+        vehicle,
+        waypoint_tolerance=0.5,
+    )
+
+    navigator.update()
+
+    assert vehicle.get_state().is_connected is False
+    assert vehicle.throttle == 0.0
+    assert vehicle.brake is True   
